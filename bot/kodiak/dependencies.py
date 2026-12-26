@@ -35,8 +35,16 @@ version_regex = re.compile(r"[.+]")
 def _parse_version_simple(x: str) -> list[str]:
     """
     Split version string into pieces.
+
+    Dependabot reports GitHub Action updates with ``v``-prefixed tags
+    (``v2`` to ``v3``) and ends body sentences with a period
+    (``from 4.17.15 to 4.17.19.``), so strip a leading ``v``/``V``
+    before a digit and any trailing period before splitting.
     """
-    return version_regex.split(x)
+    version = x.rstrip(".")
+    if len(version) > 1 and version[0] in "vV" and version[1].isdigit():
+        version = version[1:]
+    return version_regex.split(version)
 
 
 T = TypeVar("T")
@@ -66,6 +74,9 @@ def _compare_versions(old_version: str, new_version: str) -> MatchType | None:
             int(part)
         except ValueError:
             return None
+
+    if old_version_parts == new_version_parts:
+        return None
 
     if _get_or_none(new_version_parts, 0) != _get_or_none(old_version_parts, 0):
         return "major"
@@ -125,8 +136,11 @@ def dep_versions_from_renovate_pr_body(body: str) -> MatchType | None:
 
 
 # Updates jest from 29.1.1 to 29.1.2
+# Updates lodash from 4.17.15 to 4.17.19 in /packages/client
+# Match single non-whitespace version tokens, like title_regex, so a
+# trailing subdirectory path is not captured as part of the version.
 dependabot_body_regex = re.compile(
-    r"from (?P<old_version>.*) to (?P<new_version>.*)", re.MULTILINE
+    r"from (?P<old_version>\S+) to (?P<new_version>\S+)", re.MULTILINE
 )
 
 

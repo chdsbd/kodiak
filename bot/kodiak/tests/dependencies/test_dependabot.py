@@ -10,6 +10,7 @@ from kodiak.dependencies import (
     _compare_versions,
     _extract_versions,
     dep_version_from_title,
+    dep_versions_from_dependabot_pr_body,
     dep_versions_from_pr,
 )
 from kodiak.tests.dependencies.test_dependencies import FakePR
@@ -40,6 +41,16 @@ from kodiak.tests.dependencies.test_dependencies import FakePR
             ("3.5.0", "4.0.0"),
             "major",
         ),
+        (
+            "Bump actions/checkout from v2 to v3",
+            ("v2", "v3"),
+            "major",
+        ),
+        (
+            "Bump actions/cache from v2.1.6 to v2.1.7",
+            ("v2.1.6", "v2.1.7"),
+            "patch",
+        ),
         ("Bump lodash", None, None),
         ("Bump lodash to 4.17.19", None, None),
         ("Bump lodash from 4.17.15 to", None, None),
@@ -62,6 +73,10 @@ def test_extract_versions(
         ("2.9.10.1", "2.10.0.pr1", "minor"),
         ("4.0", "4.1", "minor"),
         ("1.5", "2.0", "major"),
+        ("v2", "v3", "major"),
+        ("v2.1.6", "v2.1.7", "patch"),
+        ("1.0.0", "1.0.0", None),
+        ("v1.0.0", "1.0.0", None),
         ("feb", "may", None),
     ],
 )
@@ -69,3 +84,29 @@ def test_compare_versions(
     old_version: str, new_version: str, change: str | None
 ) -> None:
     assert _compare_versions(old_version=old_version, new_version=new_version) == change
+
+
+@pytest.mark.parametrize(
+    "body,upgrade",
+    [
+        ("Updates `lodash` from 4.17.15 to 4.17.19", "patch"),
+        (
+            "Updates `lodash` from 4.17.15 to 4.17.19 in /packages/client",
+            "patch",
+        ),
+        (
+            "Bumps [lodash](https://github.com/lodash/lodash) from 4.17.15 to 4.17.19.",
+            "patch",
+        ),
+        ("Bumps actions/checkout from v2 to v3", "major"),
+        ("Bumps actions/cache from v2.1.6 to v2.1.7", "patch"),
+        ("Updates `lodash` from 4.17.19 to 4.17.19", None),
+        (
+            "Updates `jest` from 29.1.1 to 29.1.2\n"
+            "Updates `@types/node` from 18.0.0 to 18.1.0 in /packages/client",
+            "minor",
+        ),
+    ],
+)
+def test_dep_versions_from_dependabot_pr_body(body: str, upgrade: str | None) -> None:
+    assert dep_versions_from_dependabot_pr_body(body) == upgrade
