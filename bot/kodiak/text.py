@@ -6,26 +6,19 @@ from markdown_html_finder import find_html_positions as find_html_byte_positions
 
 
 class CommentHTMLParser(HTMLParser):
-    # define this attribute to make mypy accept `self.offset`
-    offset: int
-
-    def __init__(self) -> None:
+    def __init__(self, source: str) -> None:
         self.comments: List[Tuple[int, int]] = []
+        self.line_starts = [0] + [i for i, char in enumerate(source, 1) if char == "\n"]
         super().__init__()
+        self.feed(source)
 
     def handle_comment(self, data: str) -> None:
+        line, column = self.getpos()
+        start = self.line_starts[line - 1] + column
         start_token_len = len("<!--")
         end_token_len = len("-->")
-        tag_len = len(data)
-        end = start_token_len + tag_len + end_token_len
-        self.comments.append((self.offset, end + self.offset))
-
-    def reset(self) -> None:
-        self.comments = []
-        super().reset()
-
-
-html_parser = CommentHTMLParser()
+        end = start + start_token_len + len(data) + end_token_len
+        self.comments.append((start, end))
 
 
 def strip_html_comments_from_markdown(raw_message: str) -> str:
@@ -49,14 +42,12 @@ def strip_html_comments_from_markdown(raw_message: str) -> str:
         # extract unicode snippet of HTML from bytes
         html_text = message_bytes[html_start:html_end].decode()
         # parse comment locations within HTML
-        html_parser.feed(html_text)
-        for comment_start, comment_end in html_parser.comments:
+        for comment_start, comment_end in CommentHTMLParser(html_text).comments:
             # html locations are byte offsets, while comment locations are
             # unicode offsets.
             comment_locations[(html_start, html_end)].append(
                 (comment_start, comment_end)
             )
-        html_parser.reset()
 
     new_message_bytes = message_bytes
     for html_positions, comment_pos in sorted(

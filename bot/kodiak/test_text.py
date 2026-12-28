@@ -41,6 +41,14 @@ Totam dolor [exercitationem laborum](https://numquam.com)
             "hello <span>  <p>  <!-- testing 👾 --> hello<!-- 123 👾 --></p></span>world",
             "hello <span>  <p>   hello</p></span>world",
         ),
+        pytest.param(
+            "Résumé 🦉\n\n<div>\nKeep this line\n"
+            "<!-- first\ncomment -->\n"
+            "第二行 <!-- second --> stays\n"
+            "</div>\n\nEnd",
+            "Résumé 🦉\n\n<div>\nKeep this line\n\n第二行  stays\n</div>\n\nEnd",
+            id="multiline-html-block",
+        ),
         (
             """\
 this is an example comment message with a comment from a PR template
